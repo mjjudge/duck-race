@@ -344,6 +344,7 @@ class BuyFormHandler {
                     Simulate Checkout (Test Mode)
                 </button>
                 <?php else : ?>
+                <p class="drb-bank-note"><strong><?php esc_html_e( 'Have your phone ready.', 'duck-race' ); ?></strong> <?php esc_html_e( 'Your bank may ask you to approve the payment in its app, or with a code sent by text. Keep the payment page open until the payment has gone through.', 'duck-race' ); ?></p>
                 <button type="submit" class="drb-checkout-btn"<?php echo $effective_max <= 0 ? ' disabled' : ''; ?>><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span><?php esc_html_e( 'Proceed to Checkout', 'duck-race' ); ?></span></button>
                 <?php endif; ?>
             </div>
@@ -406,6 +407,7 @@ class BuyFormHandler {
         .drb-donation-btn.drb-donation-btn--active{border-color:#1d4ed8;background:#eff6ff;color:#1d4ed8;}
         .drb-gift-aid-fieldset{background:#fffbeb;border-color:#dfbe00;}
         .drb-submit-row{margin-top:6px;}
+        .drb-bank-note{margin:0 0 10px;font-size:.95em;}
         .drb-checkout-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 24px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-size:1.05em;font-weight:700;line-height:1.2;cursor:pointer;letter-spacing:.01em;transition:background .15s,transform .1s;text-decoration:none;text-transform:none;}
         .drb-checkout-btn:hover{background:#1e40af;}
         .drb-checkout-btn:active{transform:scale(.98);}

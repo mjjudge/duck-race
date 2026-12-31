@@ -1554,3 +1554,26 @@ Acceptance Criteria
     • Reporting/export queries do not error and render "No email supplied" for NULL-email contacts.
 Dependencies
 DR-231, DR-232, DR-233, DR-235.
+
+EPIC 24 — Card Payment Help
+
+DR-240 — Warn buyers about their bank's approval step
+Description
+Some people miss the request from their bank (in its app, or a code by text) to approve a card payment, so the payment never completes. That screen belongs to the bank and cannot be changed, so warn buyers before they reach it.
+Status
+    • [x] Complete — unit tested; not yet tried against Stripe itself.
+Acceptance Criteria
+    • A warning above the checkout button on the buy form (not shown in test mode, which does not use Stripe).
+    • The same warning beside the Pay button on Stripe's page (`custom_text[submit][message]`).
+    • The failure page explains the approval step when the buyer comes back from Stripe without paying, but not when an error message is shown.
+
+DR-241 — Do not show "Thank you" when Stripe cannot start a checkout
+Description
+If Stripe could not be reached, refused the request or had no key saved, the buyer was sent to the success page without having paid. The purchase stayed pending and its ducks stayed reserved.
+Status
+    • [x] Complete — StripeService unit tested; the whole checkout checked in a local WordPress with Stripe answering, refusing, unreachable and with no key saved.
+Acceptance Criteria
+    • The buyer goes to the failure page, which says nothing has been taken and to try again.
+    • The purchase is marked failed and its ducks are released for the next try.
+    • The reason is recorded in the checkout failures list on the Settings page and is not shown to the buyer.
+    • Test mode (Simulate Checkout) is unchanged.

@@ -135,6 +135,14 @@ class CheckoutController {
         $amount          = $purchase ? (float) $purchase->grand_total : (float) $total_duck_amount + (float) $uplift_total;
 
         $session = ( new StripeService() )->create_checkout_session( $purchase_id, $amount, $product_name, $payment_ref );
+        if ( '' === $session['checkout_url'] ) {
+            // Nothing can be paid, so free the ducks for the next try and say so. Never the success page (DR-241).
+            $purchase_service->release_reservations( $purchase_id, 'failed' );
+            $this->redirect_failure(
+                __( 'Sorry, the card payment page could not be opened, so nothing has been taken. Please try again in a few minutes.', 'duck-race' ),
+                sprintf( 'Purchase #%d: %s', $purchase_id, $session['error'] )
+            );
+        }
         $purchase_service->attach_checkout_session( $purchase_id, $session['session_id'] );
 
         // wp_safe_redirect blocks external domains (e.g. checkout.stripe.com) — use wp_redirect.
@@ -167,10 +175,15 @@ class CheckoutController {
         return array_values( array_map( 'sanitize_text_field', $parts ) );
     }
 
-    private function redirect_failure( string $message ): void {
+    /**
+     * @param string $message Shown to the buyer.
+     * @param string $detail  Extra detail for the admin log only.
+     */
+    private function redirect_failure( string $message, string $detail = '' ): void {
+        $reason = '' === $detail ? $message : $message . ' [' . $detail . ']';
         $entry = [
             'time'       => current_time( 'mysql' ),
-            'reason'     => $message,
+            'reason'     => $reason,
             'race_id'    => (int) ( $_POST['race_id'] ?? 0 ),
             'email'      => sanitize_email( (string) ( $_POST['email'] ?? '' ) ),
             'duck_count' => (int) ( $_POST['duck_count'] ?? 0 ),
@@ -180,7 +193,7 @@ class CheckoutController {
         // phpcs:ignore WordPress.PHP.DevelopmentFunctions
         error_log( sprintf(
             '[Duck Race Checkout] %s | race_id=%d | email=%s | duck_count=%d',
-            $message,
+            $reason,
             $entry['race_id'],
             $entry['email'],
             $entry['duck_count']

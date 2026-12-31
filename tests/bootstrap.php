@@ -61,6 +61,37 @@ if ( ! function_exists( 'wp_generate_password' ) ) {
     }
 }
 
+if ( ! function_exists( 'get_option' ) ) {
+    function get_option( string $name, $default = false ) {
+        return 'duck_race_settings' === $name ? [ 'stripe_secret_key' => $GLOBALS['duck_race_test_key'] ?? 'sk_test_unit' ] : $default;
+    }
+}
+
+if ( ! function_exists( 'wp_remote_post' ) ) {
+    // Records the request and answers as Stripe would.
+    function wp_remote_post( string $url, array $args = [] ) {
+        $GLOBALS['duck_race_test_requests'][] = [ 'url' => $url ] + $args;
+        return $GLOBALS['duck_race_test_reply'] ?? [ 'code' => 200, 'body' => '{"id":"cs_1","url":"https://checkout.stripe.com/c/pay/cs_1"}' ];
+    }
+
+    function is_wp_error( $thing ): bool {
+        return $thing instanceof \RuntimeException;
+    }
+
+    function wp_remote_retrieve_response_code( $response ): int {
+        return (int) $response['code'];
+    }
+
+    function wp_remote_retrieve_body( $response ): string {
+        return (string) $response['body'];
+    }
+
+    function esc_url_raw( string $url ): string {
+        return $url;
+    }
+}
+
+require_once __DIR__ . '/../plugin/src/Services/StripeService.php';
 require_once __DIR__ . '/../plugin/src/Services/DuckAllocationService.php';
 require_once __DIR__ . '/../plugin/src/Services/PurchaseService.php';
 require_once __DIR__ . '/../plugin/src/Services/StripeWebhookProcessor.php';

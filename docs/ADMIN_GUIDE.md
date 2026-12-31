@@ -46,6 +46,7 @@ Important:
 
 - Success page is not payment authority.
 - Stripe webhook confirmation is required before purchase is treated as paid.
+- Many banks ask the buyer to approve a card payment in their app or with a code by text. The buy form, Stripe's payment page and the failure page all explain this. If a buyer says their card would not go through, ask them to try again with their phone to hand.
 
 ## 4. Stripe Setup
 

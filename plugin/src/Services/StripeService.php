@@ -7,14 +7,17 @@ defined( 'ABSPATH' ) || exit;
 class StripeService {
 
     /**
-     * @return array{session_id:string, checkout_url:string}
+     * Start a Stripe Checkout Session. If Stripe cannot start one, 'error' says why (for
+     * the admin log, not the buyer) and there is nowhere to send the buyer to pay (DR-241).
+     *
+     * @return array{session_id:string, checkout_url:string, error:string}
      */
     public function create_checkout_session( int $purchase_id, float $amount_gbp, string $description, string $payment_ref = '' ): array {
         $settings = get_option( 'duck_race_settings', [] );
         $secret_key = (string) ( $settings['stripe_secret_key'] ?? '' );
 
         if ( '' === $secret_key ) {
-            return $this->fallback_local_session( $purchase_id );
+            return $this->no_session( 'no Stripe secret key is saved in Settings' );
         }
 
         $success_slug = (string) ( $settings['success_page_slug'] ?? 'duck-race-success' );
@@ -31,6 +34,9 @@ class StripeService {
             'client_reference_id' => (string) $purchase_id,
             'metadata[purchase_id]' => (string) $purchase_id,
             'payment_intent_data[description]' => $payment_ref ?: $description,
+            // Shown by Stripe beside its Pay button; ** is bold. The bank's own approval
+            // screen can't be changed, so warn buyers before they reach it (DR-240).
+            'custom_text[submit][message]' => __( '**Your bank may ask you to approve this payment.** Have your phone ready: check your banking app or your text messages, and keep this page open until the payment has gone through.', 'duck-race' ),
             'line_items[0][quantity]' => 1,
             'line_items[0][price_data][currency]' => $currency,
             'line_items[0][price_data][product_data][name]' => $description,
@@ -49,19 +55,32 @@ class StripeService {
         );
 
         if ( is_wp_error( $response ) ) {
-            return $this->fallback_local_session( $purchase_id );
+            return $this->no_session( 'could not reach Stripe: ' . $response->get_error_message() );
         }
 
         $status = (int) wp_remote_retrieve_response_code( $response );
         $decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 
         if ( 200 !== $status || ! is_array( $decoded ) || empty( $decoded['id'] ) || empty( $decoded['url'] ) ) {
-            return $this->fallback_local_session( $purchase_id );
+            $reason = is_array( $decoded ) ? (string) ( $decoded['error']['message'] ?? '' ) : '';
+            return $this->no_session( sprintf( 'Stripe refused (HTTP %d) %s', $status, sanitize_text_field( $reason ) ) );
         }
 
         return [
             'session_id' => sanitize_text_field( (string) $decoded['id'] ),
             'checkout_url' => esc_url_raw( (string) $decoded['url'] ),
+            'error' => '',
+        ];
+    }
+
+    /**
+     * @return array{session_id:string, checkout_url:string, error:string}
+     */
+    private function no_session( string $error ): array {
+        return [
+            'session_id' => '',
+            'checkout_url' => '',
+            'error' => $error,
         ];
     }
 
@@ -86,23 +105,5 @@ class StripeService {
         $expected = hash_hmac( 'sha256', $signed_payload, $secret );
 
         return hash_equals( $expected, $signature );
-    }
-
-    /**
-     * @return array{session_id:string, checkout_url:string}
-     */
-    private function fallback_local_session( int $purchase_id ): array {
-        $settings     = get_option( 'duck_race_settings', [] );
-        $success_slug = (string) ( $settings['success_page_slug'] ?? 'duck-race-success' );
-        $session_id   = 'dr_sess_' . wp_generate_password( 24, false, false );
-        $checkout_url = add_query_arg(
-            [ 'purchase_id' => $purchase_id, 'session_id' => $session_id ],
-            home_url( '/' . $success_slug )
-        );
-
-        return [
-            'session_id' => $session_id,
-            'checkout_url' => $checkout_url,
-        ];
     }
 }

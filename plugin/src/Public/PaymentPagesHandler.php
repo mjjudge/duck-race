@@ -56,6 +56,9 @@ class PaymentPagesHandler {
 
         if ( '' !== $error ) {
             $html .= '<p><strong>' . esc_html( $error ) . '</strong></p>';
+        } else {
+            // No error means the buyer came back from Stripe's page without paying (DR-240).
+            $html .= '<p>' . esc_html__( 'If your bank asked you to approve the payment, it may have been waiting for you in your banking app or in a text message. You are welcome to try again: have your phone ready, and keep the payment page open until the payment has gone through.', 'duck-race' ) . '</p>';
         }
 
         $html .= '</div>';
