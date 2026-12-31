@@ -36,10 +36,21 @@ class StripeWebhookProcessor {
         }
 
         // All remaining events carry purchase_id in session metadata or client_reference_id.
+        // Every Checkout Session this plugin creates sets both unconditionally
+        // (StripeService::create_checkout_session()), so an event with neither is not
+        // a Duck Race event at all — it's another integration on the same Stripe
+        // account (e.g. Tree of Light, which sets its own donation_id/campaign_id
+        // metadata instead). Stripe delivers every event of a subscribed type to every
+        // registered endpoint on the account, not just the one that created the
+        // session, so this is expected traffic, not an error condition: acknowledge it
+        // and move on, the same way the charge.refunded branch above already does when
+        // it finds no matching purchase. Returning a non-2xx here previously caused
+        // Stripe to record a delivery failure for every single Tree of Light checkout
+        // event and eventually threatened to disable this webhook endpoint entirely.
         $purchase_id = (int) ( $object['metadata']['purchase_id'] ?? $object['client_reference_id'] ?? 0 );
 
         if ( $purchase_id <= 0 ) {
-            return [ 'ok' => false, 'status' => 400, 'error' => 'missing_fields' ];
+            return [ 'ok' => true, 'status' => 200 ];
         }
 
         $purchase = $purchase_service->get_by_id( $purchase_id );
